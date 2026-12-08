@@ -10,3 +10,19 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   if (!response.ok) throw new Error(data.error || 'Request failed');
   return data;
 }
+
+export interface UpdateEventPayload {
+  title?: string;
+  category?: string;
+  eventDateTime?: string;
+  description?: string;
+  venueId?: number;
+  prices?: Record<string, number>;
+}
+
+export async function updateEvent(eventId: number, payload: UpdateEventPayload) {
+  return apiFetch(`/api/events/${eventId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload)
+  });
+}

@@ -206,6 +206,98 @@ app.post('/api/events', requireAuth, requireRoles('Admin', 'Organizer'), async (
   }
 });
 
+// Admin-only full event edit (date/timing, title, category, description, venue, price tiers)
+app.patch('/api/events/:id', requireAuth, requireRoles('Admin'), async (req, res) => {
+  try {
+    const eventId = Number(req.params.id);
+    if (!Number.isInteger(eventId)) {
+      return res.status(400).json({ error: 'Invalid event ID' });
+    }
+
+    const existingEvent = await prisma.event.findUnique({
+      where: { id: eventId },
+      include: { priceTiers: true }
+    });
+    if (!existingEvent) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    const { title, category, eventDateTime, description, venueId, prices } = req.body;
+    const dataToUpdate = {};
+
+    if (title !== undefined) {
+      if (!String(title).trim()) {
+        return res.status(400).json({ error: 'Event title cannot be empty' });
+      }
+      dataToUpdate.title = String(title).trim();
+    }
+
+    if (category !== undefined) {
+      if (!String(category).trim()) {
+        return res.status(400).json({ error: 'Category cannot be empty' });
+      }
+      dataToUpdate.category = String(category).trim();
+    }
+
+    if (description !== undefined) {
+      dataToUpdate.description = description;
+    }
+
+    if (eventDateTime !== undefined && eventDateTime !== '') {
+      const parsedDate = new Date(eventDateTime);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return res.status(400).json({ error: 'Invalid event date and timing' });
+      }
+      dataToUpdate.eventDateTime = parsedDate;
+    }
+
+    if (venueId !== undefined && venueId !== '') {
+      const parsedVenueId = Number(venueId);
+      const venueExists = await prisma.venue.findUnique({ where: { id: parsedVenueId } });
+      if (!venueExists) {
+        return res.status(400).json({ error: 'Selected venue does not exist' });
+      }
+      dataToUpdate.venueId = parsedVenueId;
+    }
+
+    const updatedEvent = await prisma.$transaction(async (tx) => {
+      await tx.event.update({
+        where: { id: eventId },
+        data: dataToUpdate
+      });
+
+      if (prices && typeof prices === 'object') {
+        for (const [cat, priceVal] of Object.entries(prices)) {
+          const numericPrice = Number(priceVal);
+          if (Number.isNaN(numericPrice) || numericPrice < 0) {
+            throw new Error(`Invalid price for tier ${cat}`);
+          }
+          const existingTier = existingEvent.priceTiers.find((t) => t.category === cat);
+          if (existingTier) {
+            await tx.priceTier.update({
+              where: { id: existingTier.id },
+              data: { price: numericPrice }
+            });
+          } else {
+            await tx.priceTier.create({
+              data: { eventId, category: cat, price: numericPrice }
+            });
+          }
+        }
+      }
+
+      return tx.event.findUnique({
+        where: { id: eventId },
+        include: { venue: true, priceTiers: true }
+      });
+    });
+
+    res.json(updatedEvent);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
 app.patch('/api/events/:id/publish', requireAuth, requireRoles('Admin', 'Organizer'), async (req, res) => {
   try {
     res.json(
