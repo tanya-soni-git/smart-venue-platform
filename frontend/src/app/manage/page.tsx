@@ -307,13 +307,20 @@ export default function ManagePage() {
             alignItems: 'center',
             justifyContent: 'center',
             padding: 16,
+            overflowY: 'auto',
             zIndex: 50
           }}
         >
           <form
             className="panel form-stack"
             onSubmit={saveEventEdit}
-            style={{ width: '100%', maxWidth: 520, backgroundColor: '#ffffff' }}
+            style={{
+              width: '100%',
+              maxWidth: 520,
+              maxHeight: 'calc(100vh - 32px)',
+              overflowY: 'auto',
+              backgroundColor: '#ffffff'
+            }}
           >
             <h2>Edit event details &amp; timing</h2>
             <div className="field-group">
