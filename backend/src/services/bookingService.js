@@ -81,8 +81,8 @@ export async function getSeatMapData(eventId) {
 }
 
 export async function holdSeats(eventId, userId, seatIds) {
-  if (!Array.isArray(seatIds) || seatIds.length < 1 || seatIds.length > 6) {
-    throw new Error('Select between 1 and 6 seats per booking');
+  if (!Array.isArray(seatIds) || seatIds.length < 1 || seatIds.length > 4) {
+    throw new Error('Select between 1 and 4 seats per booking');
   }
 
   const event = await prisma.event.findUnique({ where: { id: eventId } });
